@@ -1,5 +1,6 @@
 from unittest import skip
 
+from django.http import HttpRequest
 from django.template import Context
 from django.test import RequestFactory, TestCase, modify_settings, override_settings
 
@@ -9,6 +10,10 @@ from render_block import (
     render_block,
     render_block_to_string,
 )
+
+
+def _sample_context_processor(request: HttpRequest) -> dict[str, str]:
+    return {"foo": "from_processor", "bar": "from_processor"}
 
 
 class TestDjango(TestCase):
@@ -178,6 +183,48 @@ class TestDjango(TestCase):
         )
 
         self.assertEqual(result, "/dummy-url")
+
+    @override_settings(
+        TEMPLATES=[
+            {
+                "BACKEND": "django.template.backends.django.DjangoTemplates",
+                "DIRS": [],
+                "APP_DIRS": True,
+                "OPTIONS": {
+                    "context_processors": [
+                        "tests.tests._sample_context_processor",
+                    ],
+                },
+            },
+        ]
+    )
+    def test_context_overrides_context_processors(self) -> None:
+        """Explicit context values override values from context processors."""
+        request = RequestFactory().get("dummy-url")
+
+        result = render_block_to_string(
+            "test_context_precedence.html",
+            "block1",
+            {"foo": "from_context"},
+            request,
+        )
+        self.assertEqual(result, "from_context|from_processor")
+
+        result_empty = render_block_to_string(
+            "test_context_precedence.html",
+            "block1",
+            {},
+            request,
+        )
+        self.assertEqual(result_empty, "from_processor|from_processor")
+
+        result_none = render_block_to_string(
+            "test_context_precedence.html",
+            "block1",
+            None,
+            request,
+        )
+        self.assertEqual(result_none, "from_processor|from_processor")
 
     @modify_settings(
         INSTALLED_APPS={

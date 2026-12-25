@@ -31,7 +31,11 @@ def django_render_block(
         context_instance = copy(context)
         context_instance.render_context = RenderContext()
     elif request:
-        context_instance = RequestContext(request, context)
+        # Push explicit context onto the RequestContext (matching Django's
+        # make_context) so passed values override template context processors.
+        context_instance = RequestContext(request)
+        if context:
+            context_instance.push(context)
     else:
         context_instance = Context(context)
 
